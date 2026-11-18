@@ -21,7 +21,12 @@ What an admin does with buyers (list, edit, suspend) is in [`../admin/buyer-mana
 - [5. Jobs — post work and hire — `/api/v1/buyer/jobs/...`](#5-jobs-post-work-and-hire-apiv1buyerjobs)
   - [Status moves](#status-moves)
   - [Accepting a bid](#accepting-a-bid)
-- [6. Not built yet](#6-not-built-yet)
+- [6. The buyer's own profile, avatar and password — `/api/v1/buyer/me/...`](#6-the-buyers-own-profile-avatar-and-password-apiv1buyerme)
+  - [Read — `GET /buyer/me/`](#read-get-buyerme)
+  - [Edit — `PATCH /buyer/me/`](#edit-patch-buyerme)
+  - [Avatar — `/buyer/me/avatar/`](#avatar-buyermeavatar)
+  - [Change password — `POST /buyer/me/change-password/`](#change-password-post-buyermechange-password)
+- [7. Not built yet](#7-not-built-yet)
 
 ---
 
@@ -315,13 +320,73 @@ POST /buyer/jobs/42/bids/7/accept/
 
 Marking the job `completed` afterwards carries the accepted bid and its Order to `completed` too.
 
-## 6. Not built yet
+## 6. The buyer's own profile, avatar and password — `/api/v1/buyer/me/...`
+
+Needs a buyer token (`Authorization: Bearer <access>`). No token: `401`. An admin or seller token: `403`.
+Unlike a seller, a buyer has no "locked but can still log in" tier — `status: suspended` means the buyer
+can't get a token at all (section 2), not a reduced one, so every endpoint below works for any buyer who
+is currently logged in at all.
+
+### Read — `GET /buyer/me/`
+
+```json
+{
+  "id": 14, "name": "Mahin Rahman", "email": "mahin@example.com", "phone": "+8801711000111",
+  "profile_pic_url": null, "description": null, "address_line": null,
+  "country": null, "state": null, "city": null, "thana": null,
+  "skills": null, "experiences": null, "interests": null, "educations": null,
+  "email_verified_at": null, "phone_verified_at": null,
+  "wallet_balance": "0.00", "status": "active", "created_at": "2026-10-27T10:09:33.618916+06:00"
+}
+```
+No password in the response.
+
+### Edit — `PATCH /buyer/me/`
+
+JSON body, send only what changes.
+
+| Field | Editable? | Notes |
+|---|---|---|
+| `name`, `description`, `address_line` | yes | `name` cannot be blank |
+| `country`, `state`, `city`, `thana` | yes | Must match each other, same rule as sign-up (section 1) |
+| `skills`, `experiences`, `interests`, `educations` | yes | Free-form lists (JSON) |
+| `email`, `phone` | **no** | Both are login identifiers (section 2). The same value is accepted; a different one is `400`: `{"email": ["Email cannot be changed."]}` / `{"phone": ["Phone cannot be changed."]}` |
+| `profile_pic_url`, `email_verified_at`, `phone_verified_at`, `wallet_balance`, `status`, `created_at` | **never** | Read-only — sending them changes nothing |
+
+Returns `200` with the same body as `GET /buyer/me/`.
+
+### Avatar — `/buyer/me/avatar/`
+
+A separate endpoint from the profile edit above, because it's always a file. **`POST`** or **`PUT`**
+multipart `image=@file.png` sets or replaces the avatar — the old file is deleted. **`DELETE`** clears it
+back to empty (a no-op, still `200`, if there already was none). All three return the full `GET /buyer/me/`
+body.
+
+```
+POST /api/v1/buyer/me/avatar/        (multipart/form-data)
+image: <me.png>
+```
+`200`, `profile_pic_url` now set. A non-image file: `400 {"image": ["Upload a valid image..."]}`.
+
+### Change password — `POST /buyer/me/change-password/`
+
+```json
+{ "current_password": "Buy@12345", "new_password": "Better@2468" }
+```
+- `200 {"detail": "Password changed."}`. The current token keeps working.
+- `400` for a wrong `current_password` (`Incorrect password.`), a weak or reused `new_password` (must pass
+  the same password rules as sign-up, and differ from the current one).
+
+## 7. Not built yet
 
 - **OTP / phone and email verification.** `phone_verified_at` and `email_verified_at` stay empty for everyone; there is no code sent and no check.
-- **Forgot / reset password** and **change password** for a buyer.
+- **Forgot / reset password** for a buyer (change password while logged in is built — section 6).
+- **Buyer document uploads** (`BuyerMedia` — the table exists; there's no endpoint to add, view or delete one yet).
 - **Rate limiting** on the public sign-up and login endpoints: put a limit in front of them before launch.
-- **The buyer's own profile API** (view and edit my profile, add documents) and checkout for products/gigs (Stripe/bKash) — a job's Order is already created on bid acceptance (§5), just not paid for yet.
+- **Any payment gateway besides Cash on Delivery** (Stripe/bKash). Checkout itself is built for both products and
+  gigs through a cart — see [`buyer-order-api-guide.md`](buyer-order-api-guide.md) — just only via Cash on
+  Delivery so far. A job's Order is already created on bid acceptance (§5), same gateway limit applies.
 
 Tests: `scripts/smoke/buyer_register_smoke.py`, `scripts/smoke/buyer_cart_smoke.py`, `scripts/smoke/buyer_favourites_smoke.py`,
-`scripts/smoke/buyer_job_smoke.py`, `scripts/smoke/bid_accept_smoke.py`.
+`scripts/smoke/buyer_job_smoke.py`, `scripts/smoke/bid_accept_smoke.py`, `scripts/smoke/buyer_self_smoke.sh`.
 Postman: `Egoola-BuyerApp` → **Buyer sign-up and login**, **Cart**, **Favourites**, **Jobs**.
