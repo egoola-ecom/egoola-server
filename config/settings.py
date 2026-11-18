@@ -214,11 +214,14 @@ SIMPLE_JWT = {
 
 # --------------------------------------------------------------------------
 # CORS (Phase 0 Backend, task 6) — egoola-web talks to egoola-server from a
-# different origin. Flutter apps aren't affected by CORS at all (Planning
-# document Section 5), so this only needs to cover the web app's dev/prod URLs.
+# different origin. A native Flutter build (mobile/desktop) isn't affected by
+# CORS at all (Planning document Section 5) — but a Flutter **web** build
+# still runs inside a real browser, so it's a regular cross-origin caller
+# like egoola-web and needs its dev origin listed here too.
 # --------------------------------------------------------------------------
 CORS_ALLOWED_ORIGINS = env_list(
-    "CORS_ALLOWED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000"
+    "CORS_ALLOWED_ORIGINS",
+    "http://localhost:3000,http://127.0.0.1:3000,http://localhost:8080,http://127.0.0.1:8080",
 )
 
 # Temporary escape hatch for early deployment, before the frontend's real
