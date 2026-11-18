@@ -94,8 +94,7 @@ class IsActiveVerifiedSellerActor(IsSellerActor):
 
 
 class IsBuyerActor(_IsActor):
-    """Passes only for a request authenticated as a Buyer — not yet
-    attached to any endpoint, for the same reason as IsSellerActor."""
+    """Passes only for a request authenticated as a Buyer."""
 
     actor_type = ActorType.USER
     message = "Only an authenticated Buyer can access this endpoint."

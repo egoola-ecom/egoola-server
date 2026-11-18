@@ -42,6 +42,8 @@ API_V1 = [
     path("catalog/", include("apps.catalog.admin_api.urls")),
     path("bidding/", include("apps.bidding.admin_api.urls")),
     path("orders/", include("apps.orders.admin_api.urls")),
+    # The logged-in buyer's own profile, avatar, and password.
+    path("buyer/", include("apps.accounts.buyer.urls")),
     # The logged-in buyer's own cart, wishlist, and job postings.
     path("buyer/", include("apps.orders.buyer.urls")),
     path("buyer/", include("apps.engagement.buyer_urls")),
