@@ -6,14 +6,17 @@ Every view for the buyer's own cart, saved addresses, and orders
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from rest_framework import mixins, status, viewsets
-from rest_framework.exceptions import ValidationError
+from rest_framework.decorators import action
+from rest_framework.exceptions import APIException, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.authentication.permissions import IsBuyerActor
 from apps.core.pagination import BuyerPagePagination
+from apps.payment_gateway.gateways.base import GatewayConfigError
 
-from ..models import Address, Cart, CartItem, Order
+from ..models import Address, Cart, CartItem, Order, PaymentGateway
+from ..services import initiate_gateway_payment, pay_order
 from .filters import BuyerOrderFilter
 from .serializers import (
     AddCartItemSerializer,
@@ -28,6 +31,18 @@ from .serializers import (
     UpdateCartItemSerializer,
     variant_snapshot,
 )
+
+class GatewayUnavailable(APIException):
+    """A gateway is active (admin turned it on) but missing its own required
+    settings (env vars never set) — an ops problem, not the buyer's or a
+    bug's fault, so 503 rather than 400/500. The order itself is already
+    created (payment stays `due`) — fixing the config and calling `pay`
+    again (or switching gateway) picks up from there, nothing is lost."""
+
+    status_code = 503
+    default_detail = "This payment method isn't available right now. Please try again shortly, or choose another one."
+    default_code = "gateway_unavailable"
+
 
 # --- Cart ---------------------------------------------------------------------
 
@@ -229,7 +244,7 @@ class BuyerOrderViewSet(
                 "seller", "address", "address__country", "address__state", "address__city", "address__thana",
                 "payment",
             ).prefetch_related(
-                "items", "status_histories", "payment__status_histories",
+                "items", "status_histories", "payment__status_histories", "payments__status_histories",
             )
         return qs.select_related("seller")
 
@@ -246,7 +261,33 @@ class BuyerOrderViewSet(
         serializer = CheckoutSerializer(data=request.data, context={"request": request})
         serializer.is_valid(raise_exception=True)
         order = serializer.save()
-        return Response(BuyerOrderDetailSerializer(order).data, status=201)
+        try:
+            redirect_url = initiate_gateway_payment(order.payment)
+        except GatewayConfigError:
+            raise GatewayUnavailable()
+        data = BuyerOrderDetailSerializer(order).data
+        data["redirect_url"] = redirect_url
+        return Response(data, status=201)
+
+    @action(detail=True, methods=["post"], url_path="pay")
+    def pay(self, request, pk=None):
+        """`POST /buyer/orders/{id}/pay/` — `{"payment_gateway": <id>}`.
+        "Pay now" on a due/failed/cancelled order: a brand-new Payment row
+        for this attempt (see apps.orders.services.pay_order), whether it's
+        the same gateway again or a switch (e.g. a failed bKash attempt ->
+        Cash on Delivery)."""
+        order = self.get_object()
+        gateway_id = request.data.get("payment_gateway")
+        gateway = PaymentGateway.objects.filter(pk=gateway_id, is_active=True).first() if gateway_id else None
+        if gateway is None:
+            raise ValidationError({"payment_gateway": ["Not a valid, active payment gateway."]})
+        try:
+            redirect_url = pay_order(order, gateway, request.user)
+        except ValueError as exc:
+            raise ValidationError(str(exc))
+        except GatewayConfigError:
+            raise GatewayUnavailable()
+        return Response({"redirect_url": redirect_url})
 
     def update(self, request, *args, **kwargs):
         order = self.get_object()
