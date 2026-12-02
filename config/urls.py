@@ -23,8 +23,13 @@ API_V1 = [
     path("public/sellers/", include("apps.accounts.public.urls")),
     # Read-only active-gateway list for the checkout form: no login.
     path("public/orders/", include("apps.orders.public.urls")),
+    # A gateway's own no-auth callback (its hosted checkout redirects the
+    # buyer's browser back here) — see apps.payment_gateway.gateways.bkash.views.
+    path("public/payment-gateway/", include("apps.payment_gateway.urls")),
     # Read-only live-banner list for the buyer homepage: no login.
     path("public/cms/", include("apps.cms.public.urls")),
+    # Read-only reviews (+ replies) list for a listing's detail page: no login.
+    path("public/engagement/", include("apps.engagement.public_urls")),
     path("accounts/", include("apps.accounts.admin_api.urls")),
     # The logged-in seller's own endpoints (profile, resubmit, password).
     path("seller/", include("apps.accounts.seller.urls")),
@@ -34,6 +39,10 @@ API_V1 = [
     path("seller/", include("apps.bidding.seller.urls")),
     # The seller's own orders (accept, reject, in_progress, shipped, delivered).
     path("seller/", include("apps.orders.seller.urls")),
+    # The seller's own "Reviews" panel (list + reply).
+    path("seller/", include("apps.engagement.seller_urls")),
+    # The seller's own wallet, commission ledger, and effective rate.
+    path("seller/", include("apps.commission.seller.urls")),
     # Login (one endpoint per actor table) + token refresh — see
     # apps.authentication. Kept as its own app/urls.py rather than
     # apps.accounts, since "prove who you are" and "manage Admin/Seller/
@@ -52,6 +61,7 @@ API_V1 = [
     path("inquiries/", include("apps.inquiries.urls")),
     path("messaging/", include("apps.messaging.urls")),
     path("engagement/", include("apps.engagement.urls")),
+    path("commission/", include("apps.commission.admin_api.urls")),
     path("notifications/", include("apps.notifications.urls")),
     path("cms/", include("apps.cms.urls")),
     path("dashboard/", include("apps.dashboard.urls")),
