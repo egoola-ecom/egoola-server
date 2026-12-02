@@ -79,12 +79,14 @@ INSTALLED_APPS = [
     "apps.catalog",
     "apps.bidding",
     "apps.orders",
+    "apps.payment_gateway",
     "apps.inquiries",
     "apps.messaging",
     "apps.engagement",
     "apps.notifications",
     "apps.cms",
     "apps.dashboard",
+    "apps.commission",
 ]
 
 MIDDLEWARE = [
@@ -211,6 +213,21 @@ SIMPLE_JWT = {
     "ALGORITHM": "HS256",
     "SIGNING_KEY": SECRET_KEY,
 }
+
+# --------------------------------------------------------------------------
+# Payment gateways. Credentials are env-only — never admin-editable, never
+# stored in the PaymentGateway DB row — so they're never exposed through any
+# API response. `FRONTEND_BASE_URL` is where a gateway's redirect-back lands
+# the buyer's browser after payment (see apps.payment_gateway.gateways.bkash).
+# --------------------------------------------------------------------------
+FRONTEND_BASE_URL = env("FRONTEND_BASE_URL", "http://localhost:3000")
+BACKEND_BASE_URL = env("BACKEND_BASE_URL", "http://localhost:8000")
+
+BKASH_PAYMENT_URL = env("BKASH_PAYMENT_URL", "https://tokenized.sandbox.bka.sh/v1.2.0-beta")
+BKASH_APP_KEY = env("BKASH_APP_KEY")
+BKASH_APP_SECRET = env("BKASH_APP_SECRET")
+BKASH_USERNAME = env("BKASH_USERNAME")
+BKASH_PASSWORD = env("BKASH_PASSWORD")
 
 # --------------------------------------------------------------------------
 # CORS (Phase 0 Backend, task 6) — egoola-web talks to egoola-server from a
