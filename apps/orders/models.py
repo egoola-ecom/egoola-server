@@ -12,6 +12,7 @@ refund_histories, transactions, commissions, commission_payments,
 seller_payments.
 """
 
+import uuid
 from decimal import Decimal
 
 from django.db import models
@@ -197,6 +198,7 @@ class Order(AuditedModel):
         CANCELLED = "cancelled", "Cancelled"
         DISPUTED = "disputed", "Disputed"
 
+    uuid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     buyer = models.ForeignKey(
         "accounts.User", on_delete=models.PROTECT, related_name="orders", db_column="buyerId"
     )
@@ -312,10 +314,13 @@ class PaymentGateway(AuditedModel):
     are added here later without a code change on the checkout side."""
 
     name = models.CharField(max_length=100, unique=True)
+    name_bn = models.CharField(db_column="nameBN", max_length=100, null=True, blank=True)
     slug = models.SlugField(max_length=120, unique=True)
+    description = models.TextField(null=True, blank=True)
+    description_bn = models.TextField(db_column="descriptionBN", null=True, blank=True)
     icon_path = models.CharField(db_column="iconPath", max_length=255, null=True, blank=True)
     icon_url = models.URLField(db_column="iconUrl", max_length=500, null=True, blank=True)
-    is_active = models.BooleanField(db_column="isActive", default=True)
+    is_active = models.BooleanField(db_column="isActive", default=False)
 
     class Meta:
         db_table = "paymentGateways"
@@ -353,6 +358,7 @@ class Payment(AuditedModel):
         CANCELLED = "cancelled", "Cancelled"
         PARTIALLY_PAID = "partially_paid", "Partially Paid"
 
+    uuid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     order = models.ForeignKey(
         Order, on_delete=models.SET_NULL, null=True, blank=True, related_name="payments", db_column="orderId"
     )
@@ -429,6 +435,12 @@ class PaymentStatusChangeHistory(models.Model):
         db_column="previousStatus", max_length=15, choices=Payment.Status.choices, null=True, blank=True
     )
     current_status = models.CharField(db_column="currentStatus", max_length=15, choices=Payment.Status.choices)
+    # The gateway's raw response for this particular move (bKash's
+    # execute/query body, say) — null for a move with no gateway call behind
+    # it (COD, an admin's manual override). `notes` is a free-text note
+    # (e.g. an admin override's reason); also usually null.
+    meta_data = models.JSONField(db_column="metaData", null=True, blank=True)
+    notes = models.TextField(null=True, blank=True)
 
     created_by = models.BigIntegerField(db_column="createdBy", null=True, blank=True)
     creator_type = models.CharField(
