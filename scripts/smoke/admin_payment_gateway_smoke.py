@@ -93,7 +93,7 @@ print("\n=== Create ===")
 s, gw = A("POST", "/orders/payment-gateways/", {"name": "Smoke PG Gateway"})
 check("create -> 201", 201, s)
 check("slug auto-generated", "smoke-pg-gateway", gw["slug"])
-check("is_active defaults true", True, gw["is_active"])
+check("is_active defaults false", False, gw["is_active"])
 GW_ID = gw["id"]
 
 s, dup = A("POST", "/orders/payment-gateways/", {"name": "Smoke PG Gateway"})
@@ -103,8 +103,8 @@ s, noname = A("POST", "/orders/payment-gateways/", {})
 check("missing name -> 400", 400, s)
 
 print("\n=== List filters ===")
-s, active_only = A("GET", "/orders/payment-gateways/?is_active=true")
-check("is_active=true includes the new one", True, any(g["id"] == GW_ID for g in active_only["results"]))
+s, inactive_only = A("GET", "/orders/payment-gateways/?is_active=false")
+check("is_active=false includes the new one (defaults inactive)", True, any(g["id"] == GW_ID for g in inactive_only["results"]))
 s, search = A("GET", "/orders/payment-gateways/?search=Smoke%20PG%20Gateway")
 check("search by name", [GW_ID], [g["id"] for g in search["results"]])
 
