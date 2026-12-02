@@ -10,6 +10,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.catalog.models import Listing
+from apps.commission.services import earn_from_order
 from apps.orders.models import Order, OrderItem
 
 from .models import Bid, BidPriceTier
@@ -169,7 +170,11 @@ def complete_job(job, actor):
     bid.actual_end_date = now
     _stamp(bid, actor)
     bid.save()
-    Order.objects.filter(bid=bid, order_type=Order.OrderType.JOB).update(
-        status=Order.Status.COMPLETED, completed_at=now,
-        updated_by=actor.id, updater_type=actor.actor_type, updater_name=actor.name,
-    )
+    order = Order.objects.filter(bid=bid, order_type=Order.OrderType.JOB).first()
+    if not order:
+        return
+    order.status = Order.Status.COMPLETED
+    order.completed_at = now
+    _stamp(order, actor)
+    order.save()
+    earn_from_order(order, order.order_type, actor, delivered_at=now)
