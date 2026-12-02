@@ -28,7 +28,8 @@ guide that's genuinely cross-cutting (`authentication.md`, `public-api-guide.md`
   - [3.5 Orders, Payments & Addresses](#35-orders-payments--addresses)
   - [3.6 Listings](#36-listings)
   - [3.7 Content](#37-content)
-  - [3.8 Not built yet (no document, no API)](#38-not-built-yet-no-document-no-api)
+  - [3.8 Commission & Wallet](#38-commission--wallet)
+  - [3.9 Not built yet (no document, no API)](#39-not-built-yet-no-document-no-api)
 - [4. Postman collections: what each one covers](#4-postman-collections-what-each-one-covers)
 - [5. Smoke tests: what each script checks](#5-smoke-tests-what-each-script-checks)
 - [6. Other documents](#6-other-documents)
@@ -148,15 +149,27 @@ reference per actor.
 |---|---|---|---|---|---|
 | CMS: banners, email templates, site settings, site logo | — | [`admin/cms-api-guide.md`](admin/cms-api-guide.md) | `Egoola-CMS` | `cms_smoke.sh` | `banners`, `emailTemplates`, `settings` |
 
-### 3.8 Not built yet (no document, no API)
+### 3.8 Commission & Wallet
+
+The full story — the one idea that explains it (whoever holds the buyer's money owes the other side a cut), the
+wallet, rates, the return-protection window, and how settling works — is one book:
+**[`Egoola_Commission_Guide.md`](Egoola_Commission_Guide.md)**. Read that first; the rows below are the
+technical reference per actor.
+
+| Feature | Overview | Technical guide | Postman | Smoke test | Database |
+|---|---|---|---|---|---|
+| **Platform/per-seller commission rates** (product, gig, job; percentage or fixed, optional cap), the return-protection window, and the full rate-change history | [`Egoola_Commission_Guide.md`](Egoola_Commission_Guide.md) §5 | [`admin/admin-commission-api-guide.md`](admin/admin-commission-api-guide.md) §§1–3 | none yet | `commission_smoke.py` | `platformSettings`, `sellerCommissionRates`, `commissionRateHistories` |
+| **A seller's wallet**: what they owe the platform (COD), what the platform owes them (gateway), running totals — earned automatically the moment an order is delivered/completed | [`Egoola_Commission_Guide.md`](Egoola_Commission_Guide.md) §§2–3 | [`admin/admin-commission-api-guide.md`](admin/admin-commission-api-guide.md) §4, [`seller/seller-commission-api-guide.md`](seller/seller-commission-api-guide.md) §1 | none yet | `commission_smoke.py` | `sellerWallets`, `sellerWalletHistories` |
+| **The commission ledger** (one append-only row per order's commission event) | [`Egoola_Commission_Guide.md`](Egoola_Commission_Guide.md) §6 | [`admin/admin-commission-api-guide.md`](admin/admin-commission-api-guide.md) §5, [`seller/seller-commission-api-guide.md`](seller/seller-commission-api-guide.md) §3 | none yet | `commission_smoke.py` | `commissionEvents` |
+| **Withdrawal** (platform → seller) and **Commission Payment** (seller → platform): admin picks eligible ledger events and settles them | [`Egoola_Commission_Guide.md`](Egoola_Commission_Guide.md) §8 | [`admin/admin-commission-api-guide.md`](admin/admin-commission-api-guide.md) §§6–7 | none yet | `commission_smoke.py` | `withdrawals`, `withdrawalCommissionEvents`, `commissionPayments`, `commissionPaymentCommissionEvents` |
+
+### 3.9 Not built yet (no document, no API)
 
 - Admin dashboard data (counts, charts, recent activity).
-- Financial oversight: withdrawal requests, refunds, commission settings (a job's Order carries `commission_rate`
-  / `commission_amount` as `null` until this exists).
-- Wallet and withdrawals (Phase 3, next rows). A direct gig hire is a cart + checkout like a product — see §3.5 —
-  not a separate "hire request" flow.
-- Any Payment Gateway besides Cash on Delivery (bKash, cards, ...) — the `Payment`/`PaymentGateway` schema already
-  anticipates one (`store_amount`, `initiated`/`failed`/`partially_paid`), nothing is wired up yet.
+- Return/refund flow for an order — the commission ledger already has the fields ready to claw back a
+  commission once this exists (see `Egoola_Commission_Guide.md` §7).
+- A seller requesting their own Withdrawal (today an admin always initiates it).
+- Any Payment Gateway besides Cash on Delivery and bKash (cards, ...).
 - Coupons / order-level discounts, real delivery-cost pricing (both fields exist on `Order`, always `0` for now).
 - A seller buying from another seller's shop (`Cart.buyer_type` sits unused, ready for it).
 - Deliverables, messaging between buyer and seller, reviews/ratings.
@@ -221,6 +234,7 @@ Start the server, then run `scripts/smoke/run_all.sh` for everything, or one scr
 | `buyer_order_smoke.py` | Checkout (cart + address + gateway → order + items + payment + opening history rows), every checkout validation error, list/detail shape, the generic cancel `PATCH` (and that the old dedicated action is gone) |
 | `seller_order_smoke.py` | The seller's own order lifecycle: accept/reject (reason required)/in_progress/shipped/delivered one step at a time, illegal-jump rejection, the payment auto-flip to `paid` on delivered, per-seller scoping |
 | `admin_order_smoke.py` | Admin oversight: every filter, full detail, and the any-status-any-time override (including moving an order backwards) with no transition check |
+| `commission_smoke.py` | Commission earning on delivery (COD → `due_to_platform`, online → `platform_due`), re-delivery no-op, platform/seller rate config + history, wallet/event list APIs, Withdrawal and Commission Payment create (+ rejecting an already-included event), seller's own read-only wallet/events/rate |
 
 Web screen tests (frontend repo): `egoola-web/docs/admin-smoke-tests.md`.
 
@@ -248,6 +262,8 @@ Web screen tests (frontend repo): `egoola-web/docs/admin-smoke-tests.md`.
 | Frontend brief: buyer Addresses | [`prompt/buyer/frontend-buyer-address-prompt.md`](prompt/buyer/frontend-buyer-address-prompt.md) | The complete prompt for the Buyer Web address-book screens |
 | Frontend brief: buyer Orders (checkout through cancel) | [`prompt/buyer/frontend-buyer-order-prompt.md`](prompt/buyer/frontend-buyer-order-prompt.md) | The complete prompt for the Buyer Web checkout and order screens |
 | Seller App brief: Orders (accept through delivered) | [`prompt/seller/seller-app-flutter-orders-prompt.md`](prompt/seller/seller-app-flutter-orders-prompt.md) | The complete prompt to extend the seller app session with Orders |
+| Frontend brief: admin Commission & Wallet | [`prompt/admin/frontend-admin-commission-prompt.md`](prompt/admin/frontend-admin-commission-prompt.md) | The complete prompt for the Admin Web Commission screens (rates, wallets, Withdrawal/Commission Payment) |
+| Frontend + Seller App brief: seller's own Commission & Wallet (read-only) | [`prompt/seller/frontend-seller-commission-prompt.md`](prompt/seller/frontend-seller-commission-prompt.md) | The complete prompt for both Seller Web and the Seller App's Wallet screen |
 | Knowledge Brief, Phase Tracker, Rebuild Guideline, DB Re-Design, migration documents | `egoola-document/` (sibling repo; it has its own README and rules) | Platform overview, task status, architecture, the new database, data migration |
 | Team rules | `CLAUDE.md` in the root and in each repo | How the five sessions work together |
 
@@ -278,6 +294,7 @@ Web screen tests (frontend repo): `egoola-web/docs/admin-smoke-tests.md`.
 | A listing rule or flow | `Egoola_Listing_Guide.md` (plain words) **and** `listing-complete-guide.md`, `admin/listing-module-guide.md` / `seller/seller-listing-api-guide.md`, the Postman collection and smoke test |
 | A gig or thumbnail rule or flow | `Egoola_Listing_Guide.md` §12 (plain words) **and** `listing-complete-guide.md` sections 14–15, `seller/seller-gig-api-guide.md`, `attribute-sku-guide.md` section 8, the Postman collections and `gig_smoke.py` / `seller_gig_smoke.py` |
 | A job or bidding rule or flow | [`listing-complete-guide.md`](listing-complete-guide.md) section 16 **and** `buyer/buyer-api-guide.md` §5 / `seller/seller-job-bidding-api-guide.md` / [`admin/job-admin-guide.md`](admin/job-admin-guide.md), the Postman collections and `buyer_job_smoke.py` / `seller_job_smoke.py` / `bid_accept_smoke.py` / `admin_job_bid_smoke.py` |
+| A commission rate, wallet or settlement rule or flow | [`Egoola_Commission_Guide.md`](Egoola_Commission_Guide.md) (plain words) **and** `admin/admin-commission-api-guide.md` / `seller/seller-commission-api-guide.md`, and `commission_smoke.py` |
 | An API endpoint | The feature's technical guide, its Postman collection, its smoke test |
 | A table or column | `egoola-document/database/Egolola DB Re-Design.docx` (the table's section) |
 | Added a guide, collection or script | This file |
