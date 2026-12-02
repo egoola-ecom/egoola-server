@@ -9,6 +9,8 @@ verifies, verify_phone, otps, otp_logs, forget_otps, password_resets,
 contacts, skills, interests, edcations, experiences).
 """
 
+import uuid
+
 from django.db import models
 
 from apps.core.models import ActorType, AuditedModel
@@ -29,6 +31,7 @@ class Admin(AuditedModel):
         ACTIVE = "active", "Active"
         INACTIVE = "inactive", "Inactive"
 
+    uuid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     name = models.CharField(max_length=255)
     email = models.EmailField(unique=True)
     mobile = models.CharField(max_length=32, unique=True)
@@ -103,6 +106,7 @@ class Seller(AuditedModel):
         INACTIVE = "inactive", "Inactive"
         SUSPENDED = "suspended", "Suspended"
 
+    uuid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     name = models.CharField(max_length=255)
     email = models.EmailField(unique=True)
     phone = models.CharField(max_length=32, unique=True)
@@ -355,6 +359,7 @@ class User(AuditedModel):
         ACTIVE = "active", "Active"
         SUSPENDED = "suspended", "Suspended"
 
+    uuid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     name = models.CharField(max_length=255)
     # Optional: a buyer signs up with a name, a mobile number and a password.
     # Several buyers may have no email (NULLs do not collide in the unique index).
