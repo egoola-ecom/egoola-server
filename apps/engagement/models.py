@@ -13,6 +13,10 @@ from apps.core.models import AuditedModel
 
 
 class Review(AuditedModel):
+    """A buyer's write-once review of one listing from one completed order.
+    No rating yet (see the Planning doc — rating is a separate, later
+    piece of work); `content` alone is the review for now."""
+
     order = models.ForeignKey(
         "orders.Order", on_delete=models.CASCADE, related_name="reviews", db_column="orderId"
     )
@@ -23,16 +27,40 @@ class Review(AuditedModel):
     listing = models.ForeignKey(
         "catalog.Listing", on_delete=models.CASCADE, related_name="reviews", db_column="listingId"
     )
-    rating = models.PositiveSmallIntegerField()
-    content = models.TextField(null=True, blank=True)
-    seller_reply = models.TextField(db_column="sellerReply", null=True, blank=True)
+    content = models.TextField()
 
     class Meta:
         db_table = "reviews"
         ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["order", "listing"], name="unique_review_per_order_per_listing"),
+        ]
 
     def __str__(self):
-        return f"Review #{self.pk} ({self.rating}*)"
+        return f"Review #{self.pk}"
+
+
+class ReviewReply(AuditedModel):
+    """A reply to a `Review` — from the listing's seller or from an admin
+    (`creator_type`/`created_by`/`creator_name`, inherited from
+    AuditedModel, *are* the reply's author; no separate actor fields).
+
+    `parent` is a self-reference reserved for a future deeper reply tree
+    (a reply to a reply); for now every reply's `parent` is enforced null
+    at the API layer — only review -> reply (depth 1) is allowed."""
+
+    review = models.ForeignKey(Review, on_delete=models.CASCADE, related_name="replies", db_column="reviewId")
+    parent = models.ForeignKey(
+        "self", on_delete=models.CASCADE, null=True, blank=True, related_name="children", db_column="parentId"
+    )
+    content = models.TextField()
+
+    class Meta:
+        db_table = "reviewReplies"
+        ordering = ["created_at"]
+
+    def __str__(self):
+        return f"ReviewReply #{self.pk}"
 
 
 class Favourite(AuditedModel):
