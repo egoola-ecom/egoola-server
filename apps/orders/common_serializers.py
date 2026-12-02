@@ -41,7 +41,7 @@ class PaymentStatusHistorySerializer(serializers.ModelSerializer):
     class Meta:
         model = PaymentStatusChangeHistory
         fields = [
-            "id", "previous_status", "current_status",
+            "id", "previous_status", "current_status", "meta_data", "notes",
             "created_by", "creator_type", "creator_name", "created_at",
         ]
 
