@@ -19,8 +19,9 @@ from apps.catalog.models import Listing, ListingSku
 from apps.catalog.public.listings import buyer_visible_listings
 from apps.core.pagination import BuyerPagePagination
 
-from .buyer_serializers import AddFavouriteSerializer, FavouriteSerializer
-from .models import Favourite
+from .buyer_serializers import AddFavouriteSerializer, CreateReviewSerializer, FavouriteSerializer
+from .models import Favourite, Review
+from .review_common import ReviewSerializer
 
 _ACTIVE_SKUS = Prefetch("listing__skus", queryset=ListingSku.objects.filter(is_active=True))
 
@@ -68,6 +69,41 @@ class FavouriteListCreateView(ListCreateAPIView):
         return Response(
             FavouriteSerializer(favourite, context=self.get_serializer_context()).data,
             status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+        )
+
+
+class ReviewListCreateView(ListCreateAPIView):
+    """GET `?order=` (optional) — the buyer's own reviews, newest first; an
+    order detail page passes its own id to know which of its items are
+    already reviewed. POST `{order, listing, content}` — review a listing
+    from a delivered/completed order of theirs; write-once, see
+    CreateReviewSerializer."""
+
+    permission_classes = [IsBuyerActor]
+    pagination_class = BuyerPagePagination
+
+    def get_serializer_class(self):
+        return CreateReviewSerializer if self.request.method == "POST" else ReviewSerializer
+
+    def get_queryset(self):
+        queryset = (
+            Review.objects.filter(reviewer=self.request.user)
+            .select_related("listing")
+            .prefetch_related("replies")
+            .order_by("-created_at", "-id")
+        )
+        order = self.request.query_params.get("order")
+        if order:
+            queryset = queryset.filter(order_id=order)
+        return queryset
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        review = serializer.save()
+        return Response(
+            ReviewSerializer(review, context=self.get_serializer_context()).data,
+            status=status.HTTP_201_CREATED,
         )
 
 
