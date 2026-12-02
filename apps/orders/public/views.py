@@ -10,6 +10,10 @@ rows carry audit columns and accept writes, and also list inactive gateways
 
 `authentication_classes = []` so a stale or expired token in the browser can
 never turn a public read into a 401.
+
+A gateway's own callback (bKash redirecting the buyer's browser back) lives
+in apps.payment_gateway.gateways.bkash.views instead — that's gateway-specific
+logic, not "list the active gateways" logic, so it doesn't belong in this module.
 """
 
 from rest_framework import mixins, viewsets
