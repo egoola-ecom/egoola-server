@@ -4,7 +4,28 @@ from django.db.models import Exists, OuterRef
 from apps.catalog.models import Listing
 from apps.catalog.public.listings import buyer_visible_listings
 
-from .models import Favourite
+from .models import Favourite, Review, ReviewReply
+
+
+class ReviewFilter(django_filters.FilterSet):
+    """Seller/admin "Reviews" panel filters.
+
+    - `listing`: exact listing id (a product/gig detail page's own reviews).
+    - `catalog_type`: product / service.
+    - `has_reply`: true/false — whether this review has any reply yet
+      (seller's or admin's).
+    """
+
+    catalog_type = django_filters.ChoiceFilter(field_name="listing__catalog_type", choices=Listing.CatalogType.choices)
+    has_reply = django_filters.BooleanFilter(method="filter_has_reply")
+
+    class Meta:
+        model = Review
+        fields = ["listing"]
+
+    def filter_has_reply(self, queryset, name, value):
+        has_reply = Exists(ReviewReply.objects.filter(review=OuterRef("pk")))
+        return queryset.filter(has_reply) if value else queryset.exclude(has_reply)
 
 
 class FavouriteFilter(django_filters.FilterSet):
