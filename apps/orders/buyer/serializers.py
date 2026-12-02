@@ -209,12 +209,19 @@ class BuyerOrderListSerializer(serializers.ModelSerializer):
 class BuyerOrderDetailSerializer(BuyerOrderListSerializer):
     items = OrderItemSerializer(many=True, read_only=True)
     address = OrderAddressSerializer(read_only=True)
+    # `payment` is the current/most recent attempt (kept for existing call
+    # sites); `payments` is every attempt ever made on this order, newest
+    # first (Payment.Meta.ordering) — a buyer can pay more than once (COD,
+    # a failed bKash try, then paying again or switching gateway; see
+    # apps.orders.services.pay_order), and each attempt keeps its own full
+    # status history.
     payment = PaymentSerializer(read_only=True)
+    payments = PaymentSerializer(many=True, read_only=True)
     status_histories = OrderStatusHistorySerializer(many=True, read_only=True)
 
     class Meta(BuyerOrderListSerializer.Meta):
         fields = BuyerOrderListSerializer.Meta.fields + [
-            "items", "address", "payment", "status_histories",
+            "items", "address", "payment", "payments", "status_histories",
             "expected_delivery_at", "completed_at", "cancelled_reason", "rejected_reason",
         ]
 
