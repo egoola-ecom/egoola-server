@@ -1,7 +1,7 @@
 import django_filters
 from django.db.models import Exists, OuterRef
 
-from ..models import Cart, CartItem, Order
+from ..models import Cart, CartItem, Order, Payment
 
 
 class CartFilter(django_filters.FilterSet):
@@ -44,3 +44,20 @@ class AdminOrderFilter(django_filters.FilterSet):
     class Meta:
         model = Order
         fields = ["buyer", "seller", "status", "order_type"]
+
+
+class AdminPaymentFilter(django_filters.FilterSet):
+    """Admin payment list filters.
+
+    - `order`, `seller`, `status`, `purpose`, `gateway_slug`: exact.
+    - `payment_gateway`: exact gateway id (the live FK — see `gateway_slug`
+      for the gateway as it was at payment time, which survives a rename).
+    - `created_from` / `created_to`: inclusive dates (YYYY-MM-DD).
+    """
+
+    created_from = django_filters.DateFilter(field_name="created_at", lookup_expr="date__gte")
+    created_to = django_filters.DateFilter(field_name="created_at", lookup_expr="date__lte")
+
+    class Meta:
+        model = Payment
+        fields = ["order", "seller", "status", "purpose", "payment_gateway", "gateway_slug"]

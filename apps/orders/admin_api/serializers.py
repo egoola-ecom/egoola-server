@@ -11,8 +11,15 @@ from apps.accounts.admin_api.serializers import BuyerListSerializer
 from config.storage import delete_upload, save_upload
 
 from ..buyer.serializers import CartItemListingSerializer, CartItemSkuSerializer
-from ..common_serializers import OrderAddressSerializer, OrderItemSerializer, OrderSellerSerializer, OrderStatusHistorySerializer, PaymentSerializer
-from ..models import Cart, CartItem, Order, PaymentGateway, _generate_gateway_slug
+from ..common_serializers import (
+    OrderAddressSerializer,
+    OrderItemSerializer,
+    OrderSellerSerializer,
+    OrderStatusHistorySerializer,
+    PaymentSerializer,
+    PaymentStatusHistorySerializer,
+)
+from ..models import Cart, CartItem, Order, Payment, PaymentGateway, _generate_gateway_slug
 
 # --- Carts ----------------------------------------------------------------
 
@@ -94,7 +101,10 @@ class PaymentGatewaySerializer(serializers.ModelSerializer):
 
     class Meta:
         model = PaymentGateway
-        fields = ["id", "name", "slug", "icon", "icon_path", "icon_url", "is_active", "created_at", "updated_at"]
+        fields = [
+            "id", "name", "name_bn", "slug", "description", "description_bn",
+            "icon", "icon_path", "icon_url", "is_active", "created_at", "updated_at",
+        ]
         read_only_fields = ["slug", "icon_path", "icon_url", "created_at", "updated_at"]
 
     def _apply_icon(self, instance, icon):
@@ -140,11 +150,12 @@ class AdminOrderDetailSerializer(AdminOrderListSerializer):
     items = OrderItemSerializer(many=True, read_only=True)
     address = OrderAddressSerializer(read_only=True)
     payment = PaymentSerializer(read_only=True)
+    payments = PaymentSerializer(many=True, read_only=True)
     status_histories = OrderStatusHistorySerializer(many=True, read_only=True)
 
     class Meta(AdminOrderListSerializer.Meta):
         fields = AdminOrderListSerializer.Meta.fields + [
-            "items", "address", "payment", "status_histories",
+            "items", "address", "payment", "payments", "status_histories",
             "expected_delivery_at", "completed_at", "cancelled_reason", "rejected_reason",
             "created_by", "creator_type", "creator_name", "updated_by", "updater_type", "updater_name",
         ]
@@ -160,3 +171,67 @@ class AdminOrderStatusSerializer(serializers.Serializer):
     def update(self, instance, validated_data):
         from ..services import admin_set_status
         return admin_set_status(instance, validated_data["status"], self.context["request"].user, validated_data.get("reason"))
+
+
+class AdminPaymentStatusSerializer(serializers.Serializer):
+    """`{"status": "paid"|"due", "notes": "..."}` — admin can mark an order
+    paid (same as a seller can — see
+    apps.orders.seller.serializers.SellerPaymentStatusSerializer), or —
+    admin only — revert a wrongly-marked `paid` back to `due`; `notes` is
+    required for that correction (buyer/seller-visible in the payment's own
+    history), optional for a plain mark-paid."""
+
+    status = serializers.ChoiceField(choices=[(Payment.Status.PAID, "Paid"), (Payment.Status.DUE, "Due")])
+    notes = serializers.CharField(required=False, allow_blank=True)
+
+    def validate(self, attrs):
+        if attrs["status"] == Payment.Status.DUE and not attrs.get("notes"):
+            raise serializers.ValidationError({"notes": "A note is required to revert a paid order back to due."})
+        return attrs
+
+    def update(self, instance, validated_data):
+        from ..services import set_payment_status
+        return set_payment_status(
+            instance, validated_data["status"], self.context["request"].user, notes=validated_data.get("notes"),
+        )
+
+
+# --- Payments (`/api/v1/orders/payments/...`) ------------------------------
+
+class AdminPaymentOrderSerializer(serializers.ModelSerializer):
+    """The order a payment belongs to, embedded in the payment's own detail
+    — enough to act on without a second request. Not the full order-detail
+    shape: that nests every payment on the order (`payments`), which would
+    make this one re-list itself as part of its own order."""
+
+    buyer = BuyerListSerializer(read_only=True)
+    seller = OrderSellerSerializer(read_only=True)
+    items = OrderItemSerializer(many=True, read_only=True)
+    address = OrderAddressSerializer(read_only=True)
+
+    class Meta:
+        model = Order
+        fields = [
+            "id", "order_type", "buyer", "seller", "status", "payment_status", "items", "address",
+            "subtotal", "delivery_cost", "discount", "total", "payable", "created_at",
+        ]
+
+
+class AdminPaymentListSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Payment
+        fields = [
+            "id", "order", "status", "purpose", "direction", "amount", "store_amount", "method",
+            "payment_gateway", "gateway_slug", "gateway_txn_id", "created_at", "updated_at",
+        ]
+
+
+class AdminPaymentDetailSerializer(AdminPaymentListSerializer):
+    order = AdminPaymentOrderSerializer(read_only=True)
+    status_histories = PaymentStatusHistorySerializer(many=True, read_only=True)
+
+    class Meta(AdminPaymentListSerializer.Meta):
+        fields = AdminPaymentListSerializer.Meta.fields + [
+            "notes", "meta_data", "status_histories",
+            "created_by", "creator_type", "creator_name", "updated_by", "updater_type", "updater_name",
+        ]
