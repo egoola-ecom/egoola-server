@@ -1,7 +1,9 @@
+from decimal import Decimal
+
 from rest_framework import serializers
 
 from .. import services
-from ..models import CatalogType, CommissionEvent, SellerCommissionRate, SellerWallet
+from ..models import CatalogType, CommissionEvent, PayoutRequest, SellerCommissionRate, SellerWallet
 
 
 class SellerWalletSerializer(serializers.ModelSerializer):
@@ -27,6 +29,21 @@ class CommissionEventSerializer(serializers.ModelSerializer):
             "commission_amount", "seller_net_amount", "eligible_at", "status", "created_at",
         ]
         read_only_fields = fields
+
+
+class PayoutRequestSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = PayoutRequest
+        fields = [
+            "id", "amount", "notes", "attachment_path", "attachment_url",
+            "status", "decision_note", "withdrawal", "created_at", "updated_at",
+        ]
+        read_only_fields = fields
+
+
+class PayoutRequestCreateSerializer(serializers.Serializer):
+    amount = serializers.DecimalField(max_digits=14, decimal_places=2, min_value=Decimal("0.01"))
+    notes = serializers.CharField(required=False, allow_blank=True, allow_null=True)
 
 
 class MyRateSerializer(serializers.Serializer):
