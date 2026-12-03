@@ -4,6 +4,7 @@ from ..models import (
     CommissionEvent,
     CommissionPayment,
     CommissionRateHistory,
+    PayoutRequest,
     PlatformSetting,
     SellerCommissionRate,
     SellerWallet,
@@ -128,6 +129,28 @@ class WithdrawalSerializer(serializers.ModelSerializer):
 
     def get_commission_event_ids(self, obj):
         return list(obj.event_links.values_list("commission_event_id", flat=True))
+
+
+class PayoutRequestSerializer(serializers.ModelSerializer):
+    seller_name = serializers.CharField(source="seller.name", read_only=True)
+
+    class Meta:
+        model = PayoutRequest
+        fields = [
+            "id", "seller", "seller_name", "amount", "notes",
+            "attachment_path", "attachment_url", "status", "decision_note",
+            "withdrawal", "creator_name", "created_at", "updated_at",
+        ]
+        read_only_fields = fields
+
+
+class PayoutRequestApproveSerializer(serializers.Serializer):
+    commission_events = serializers.ListField(child=serializers.IntegerField(), allow_empty=False)
+    notes = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+
+
+class PayoutRequestRejectSerializer(serializers.Serializer):
+    decision_note = serializers.CharField(required=False, allow_blank=True, allow_null=True)
 
 
 class CommissionPaymentSerializer(serializers.ModelSerializer):

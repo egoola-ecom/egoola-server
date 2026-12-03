@@ -6,6 +6,7 @@ from .views import (
     CommissionPaymentCreateView,
     CommissionPaymentViewSet,
     CommissionRateHistoryListView,
+    PayoutRequestViewSet,
     PlatformSettingView,
     SellerCommissionRateViewSet,
     SellerWalletViewSet,
@@ -19,6 +20,7 @@ router.register("wallets", SellerWalletViewSet, basename="commission-wallet")
 router.register("events", CommissionEventViewSet, basename="commission-event")
 router.register("withdrawals", WithdrawalViewSet, basename="commission-withdrawal")
 router.register("commission-payments", CommissionPaymentViewSet, basename="commission-payment")
+router.register("payout-requests", PayoutRequestViewSet, basename="commission-payout-request")
 
 urlpatterns = [
     path("settings/", PlatformSettingView.as_view(), name="commission-settings"),

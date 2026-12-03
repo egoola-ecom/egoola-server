@@ -1,7 +1,7 @@
 import django_filters
 from django.utils import timezone
 
-from .models import CommissionEvent, SellerWallet
+from .models import CommissionEvent, PayoutRequest, SellerWallet
 
 
 class CommissionEventFilter(django_filters.FilterSet):
@@ -43,3 +43,9 @@ class SellerWalletFilter(django_filters.FilterSet):
         if value == "due":
             return queryset.exclude(due_to_platform=0, platform_due=0)
         return queryset.filter(due_to_platform=0, platform_due=0)
+
+
+class PayoutRequestFilter(django_filters.FilterSet):
+    class Meta:
+        model = PayoutRequest
+        fields = ["seller", "status"]

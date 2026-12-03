@@ -8,6 +8,7 @@ the business logic; every view here is a thin wrapper around it.
 
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import mixins, status, viewsets
+from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.generics import ListAPIView
@@ -20,13 +21,25 @@ from apps.core.pagination import DefaultCursorPagination
 from config.storage import save_upload
 
 from .. import services
-from ..filters import CommissionEventFilter, SellerWalletFilter
-from ..models import CommissionEvent, CommissionPayment, CommissionRateHistory, SellerCommissionRate, SellerWallet, Withdrawal
+from ..filters import CommissionEventFilter, PayoutRequestFilter, SellerWalletFilter
+from ..models import (
+    CommissionEvent,
+    CommissionPayment,
+    CommissionRateHistory,
+    PayoutRequest,
+    PayoutRequestStatus,
+    SellerCommissionRate,
+    SellerWallet,
+    Withdrawal,
+)
 from .serializers import (
     CommissionEventSerializer,
     CommissionPaymentCreateSerializer,
     CommissionPaymentSerializer,
     CommissionRateHistorySerializer,
+    PayoutRequestApproveSerializer,
+    PayoutRequestRejectSerializer,
+    PayoutRequestSerializer,
     PlatformRateChangeSerializer,
     PlatformSettingSerializer,
     SellerCommissionRateSerializer,
@@ -135,6 +148,63 @@ class CommissionEventViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, v
     ordering_fields = ["created_at", "eligible_at"]
     ordering = ["-created_at", "-id"]
     queryset = CommissionEvent.objects.select_related("seller")
+
+
+class PayoutRequestViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
+    """`GET /commission/payout-requests/?status=pending` — a seller's own
+    ask for a payout. `POST .../{id}/approve/` picks the actual `paid_out`
+    CommissionEvents to cover it and creates the Withdrawal (see
+    services.create_withdrawal); `POST .../{id}/reject/` just records why."""
+
+    permission_classes = [IsAdminActor]
+    serializer_class = PayoutRequestSerializer
+    pagination_class = DefaultCursorPagination
+    filter_backends = [DjangoFilterBackend, OrderingFilter]
+    filterset_class = PayoutRequestFilter
+    ordering = ["-created_at", "-id"]
+    queryset = PayoutRequest.objects.select_related("seller")
+
+    @action(detail=True, methods=["post"])
+    def approve(self, request, pk=None):
+        payout_request = self.get_object()
+        if payout_request.status != PayoutRequestStatus.PENDING:
+            raise ValidationError(f"Already {payout_request.status}.")
+        serializer = PayoutRequestApproveSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        d = serializer.validated_data
+        try:
+            withdrawal = services.create_withdrawal(
+                payout_request.seller_id, d["commission_events"], request.user,
+                notes=d.get("notes") or payout_request.notes,
+            )
+        except ValueError as exc:
+            raise ValidationError(str(exc))
+
+        payout_request.status = PayoutRequestStatus.APPROVED
+        payout_request.withdrawal = withdrawal
+        payout_request.updated_by, payout_request.updater_type, payout_request.updater_name = (
+            request.user.id, request.user.actor_type, request.user.name,
+        )
+        payout_request.save(update_fields=["status", "withdrawal", "updated_by", "updater_type", "updater_name", "updated_at"])
+        return Response(PayoutRequestSerializer(payout_request).data)
+
+    @action(detail=True, methods=["post"])
+    def reject(self, request, pk=None):
+        payout_request = self.get_object()
+        if payout_request.status != PayoutRequestStatus.PENDING:
+            raise ValidationError(f"Already {payout_request.status}.")
+        serializer = PayoutRequestRejectSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        payout_request.status = PayoutRequestStatus.REJECTED
+        payout_request.decision_note = serializer.validated_data.get("decision_note")
+        payout_request.updated_by, payout_request.updater_type, payout_request.updater_name = (
+            request.user.id, request.user.actor_type, request.user.name,
+        )
+        payout_request.save(update_fields=[
+            "status", "decision_note", "updated_by", "updater_type", "updater_name", "updated_at",
+        ])
+        return Response(PayoutRequestSerializer(payout_request).data)
 
 
 class _BatchCreateView(APIView):
