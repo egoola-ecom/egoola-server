@@ -4,6 +4,7 @@ from .models import (
     CommissionEvent,
     CommissionPayment,
     CommissionRateHistory,
+    PayoutRequest,
     PlatformSetting,
     SellerCommissionRate,
     SellerWallet,
@@ -53,3 +54,9 @@ class WithdrawalAdmin(admin.ModelAdmin):
 @admin.register(CommissionPayment)
 class CommissionPaymentAdmin(admin.ModelAdmin):
     list_display = ("id", "seller", "amount", "created_at")
+
+
+@admin.register(PayoutRequest)
+class PayoutRequestAdmin(admin.ModelAdmin):
+    list_display = ("id", "seller", "amount", "status", "withdrawal", "created_at")
+    list_filter = ("status",)

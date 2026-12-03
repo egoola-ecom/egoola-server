@@ -349,6 +349,40 @@ class CommissionPayment(AuditedModel):
         ordering = ["-created_at"]
 
 
+class PayoutRequestStatus(models.TextChoices):
+    PENDING = "pending", "Pending"
+    APPROVED = "approved", "Approved"
+    REJECTED = "rejected", "Rejected"
+
+
+class PayoutRequest(AuditedModel):
+    """A seller asking the platform to pay out some of their `platform_due`.
+    Doesn't move money itself — an admin approves it by picking the actual
+    `paid_out` CommissionEvents to cover it (via services.create_withdrawal),
+    which links the resulting Withdrawal back here."""
+
+    seller = models.ForeignKey(
+        "accounts.Seller", on_delete=models.CASCADE, related_name="payout_requests", db_column="sellerId"
+    )
+    amount = models.DecimalField(max_digits=14, decimal_places=2)
+    notes = models.TextField(null=True, blank=True)
+    attachment_path = models.CharField(db_column="attachmentPath", max_length=1000, null=True, blank=True)
+    attachment_url = models.URLField(db_column="attachmentUrl", max_length=1000, null=True, blank=True)
+    status = models.CharField(max_length=10, choices=PayoutRequestStatus.choices, default=PayoutRequestStatus.PENDING)
+    decision_note = models.TextField(null=True, blank=True)
+    withdrawal = models.ForeignKey(
+        Withdrawal, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="payout_request", db_column="withdrawalId",
+    )
+
+    class Meta:
+        db_table = "payoutRequests"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"PayoutRequest({self.seller_id}, {self.amount}, {self.status})"
+
+
 class CommissionPaymentCommissionEvent(AuditedModel):
     """Pivot: which CommissionEvents a CommissionPayment settled."""
 
