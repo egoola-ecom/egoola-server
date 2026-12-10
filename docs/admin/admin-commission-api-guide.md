@@ -26,7 +26,8 @@ of settlement.
 - [5. Commission events (the ledger) — `GET /commission/events/`](#5-commission-events-the-ledger-get-commissionevents)
 - [6. Withdrawal (platform → seller) — `POST /commission/withdrawals/create/`](#6-withdrawal-platform--seller-post-commissionwithdrawalscreate)
 - [7. Commission Payment (seller → platform) — `POST /commission/commission-payments/create/`](#7-commission-payment-seller--platform-post-commissioncommission-paymentscreate)
-- [8. Errors](#8-errors)
+- [8. Payout requests — `GET /commission/payout-requests/`, `.../approve/`, `.../reject/`](#8-payout-requests-get-commissionpayout-requests-approve-reject)
+- [9. Errors](#9-errors)
 
 ---
 
@@ -225,7 +226,56 @@ notes: "Paid in cash at the office"
 
 `GET /commission/commission-payments/` (cursor, `?seller=`) and `GET /commission/commission-payments/{id}/`.
 
-## 8. Errors
+## 8. Payout requests — `GET /commission/payout-requests/`, `.../approve/`, `.../reject/`
+
+A seller can ask to be paid out (web seller wallet page or the seller app's Wallet screen — see
+[`../seller/seller-commission-api-guide.md`](../seller/seller-commission-api-guide.md) §4), which creates a
+`PayoutRequest` (`status: "pending"`), with an optional attachment and notes. It doesn't move any money by
+itself — this is where that request gets turned into (or turned down from) a real Withdrawal.
+
+```json
+GET /commission/payout-requests/?status=pending
+{ "next": null, "previous": null,
+  "results": [
+    { "id": 12, "seller": 1331, "seller_name": "Demo Seller", "amount": "900.00",
+      "notes": "Please pay to my bKash 017XXXXXXXX", "attachment_path": "...", "attachment_url": "...",
+      "status": "pending", "decision_note": null, "withdrawal": null,
+      "creator_name": "Demo Seller", "created_at": "...", "updated_at": "..." }
+  ] }
+```
+
+Cursor-paginated, `?status=` (`pending`/`approved`/`rejected`) and `?seller=` filters. `creator_name` is the
+seller (it's their own request).
+
+**Approve** — same shape as §6's Withdrawal create, just reached through the request instead of directly:
+pick the actual `paid_out`, `selectable` CommissionEvents for this seller that cover the requested amount.
+
+```
+POST /commission/payout-requests/12/approve/
+{ "commission_events": [91, 94], "notes": "optional — overrides the request's own notes on the Withdrawal" }
+
+→ 200
+{ "id": 12, ..., "status": "approved", "withdrawal": 7, ... }
+```
+
+This runs the exact same `create_withdrawal` as §6 (same validation: events must be `paid_out`, `selectable`,
+belong to this seller) and links the result back as `withdrawal`. `amount` on the request is what the seller
+*asked* for — it is **not** enforced to match the sum of the picked events; an admin can pay out more or less
+than asked, same as creating a Withdrawal directly. Already-decided (`approved`/`rejected`) → `400`.
+
+**Reject**:
+
+```
+POST /commission/payout-requests/12/reject/
+{ "decision_note": "Wrong bank details, please resend" }     // optional
+
+→ 200
+{ "id": 12, ..., "status": "rejected", "decision_note": "Wrong bank details, please resend", "withdrawal": null }
+```
+
+No money moves, nothing on the wallet changes. Already-decided → `400`.
+
+## 9. Errors
 
 | Case | Status |
 |---|---|
@@ -237,6 +287,7 @@ notes: "Paid in cash at the office"
 | An event already `included` in an earlier Withdrawal/Commission Payment | `400`, names the id |
 | An event still inside its return-protection window (`eligible_at` in the future) | `400`, names the id and the date |
 | `commission_events` empty or missing | `400` |
+| Approving/rejecting a payout request that's already `approved`/`rejected` | `400` |
 
 Every one of the above is checked, and every valid event in the batch is applied, **inside one transaction** — a
 single bad id in a batch of ten refuses the whole call; nothing is partially applied.

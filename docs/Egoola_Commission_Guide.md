@@ -117,6 +117,18 @@ Both of these are themselves permanent records (with the list of exactly which l
 there's always a full paper trail: every commission ever earned, and every payment ever made, in either
 direction.
 
+### Payout requests — a seller asking to be paid
+
+A seller still can't pay themselves, but they *can* ask — on the web seller wallet page or in the seller app's
+Wallet screen, a "Request payout" button lets them type an amount (up to what's currently owed to them) and
+attach proof (bank details, whatever helps), which shows up for an admin as a pending request. The admin then
+either **approves** it — which is exactly the Withdrawal step above, just started from the seller's ask instead
+of from scratch — or **rejects** it with a short note the seller can see. Nothing about money changes until an
+admin acts: the request by itself is just a signal, not a settlement.
+
+That phone or computer screen never holds a password, bank login, or any payment credential — it only sends the
+amount, a note, and an optional picture/PDF to the platform, which a human then acts on.
+
 ## 9. Quick rules (one page)
 
 - Every order earns commission exactly once, automatically, the moment it's delivered/completed.
@@ -125,7 +137,8 @@ direction.
 - Commission rate: platform default per kind (product/gig/job), optionally overridden per seller, per kind.
 - A rate can be a % or a flat fee, and can have a cap.
 - Nothing can be settled until the return-protection window (default 10 days) has passed.
-- Settling is always an admin action, never something a seller does to themselves.
+- Settling is always an admin action, never something a seller does to themselves — a seller can *ask* for a
+  payout, but an admin always decides.
 - Every commission earned and every payment made is a permanent, unchangeable record.
 
 ## 10. Questions we often get (for support and operations)

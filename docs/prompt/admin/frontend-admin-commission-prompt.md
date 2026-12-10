@@ -1,5 +1,10 @@
 # Brief for the Egoola Web session — admin Commission & Wallet (new backend feature)
 
+> **Status: done**, including a later addition — a **Payout Requests** screen (`/admin/commission/payout-requests`,
+> in the Commission nav group) where a seller's own payout ask gets approved (into a real Withdrawal, same flow
+> as below) or rejected. Contract: `admin-commission-api-guide.md` §8. This file is kept as the historical
+> brief/spec for the original rates/wallet/ledger/Withdrawal/Commission-Payment build, not a to-do list.
+
 Backend done and tested in `egoola-server`: platform/per-seller commission rates, every seller's wallet, the
 commission-event ledger, and the admin Withdrawal/Commission Payment actions. Read this file top to bottom, then
 build it in **Admin Web** (`egoola-web`). Do not push; commit locally only if asked.

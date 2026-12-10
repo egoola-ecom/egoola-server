@@ -162,6 +162,7 @@ technical reference per actor.
 | **A seller's wallet**: what they owe the platform (COD), what the platform owes them (gateway), running totals — earned automatically the moment an order is delivered/completed | [`Egoola_Commission_Guide.md`](Egoola_Commission_Guide.md) §§2–3 | [`admin/admin-commission-api-guide.md`](admin/admin-commission-api-guide.md) §4, [`seller/seller-commission-api-guide.md`](seller/seller-commission-api-guide.md) §1 | none yet | `commission_smoke.py` | `sellerWallets`, `sellerWalletHistories` |
 | **The commission ledger** (one append-only row per order's commission event) | [`Egoola_Commission_Guide.md`](Egoola_Commission_Guide.md) §6 | [`admin/admin-commission-api-guide.md`](admin/admin-commission-api-guide.md) §5, [`seller/seller-commission-api-guide.md`](seller/seller-commission-api-guide.md) §3 | none yet | `commission_smoke.py` | `commissionEvents` |
 | **Withdrawal** (platform → seller) and **Commission Payment** (seller → platform): admin picks eligible ledger events and settles them | [`Egoola_Commission_Guide.md`](Egoola_Commission_Guide.md) §8 | [`admin/admin-commission-api-guide.md`](admin/admin-commission-api-guide.md) §§6–7 | none yet | `commission_smoke.py` | `withdrawals`, `withdrawalCommissionEvents`, `commissionPayments`, `commissionPaymentCommissionEvents` |
+| **Payout requests**: a seller asks to be paid out (amount + optional attachment); an admin approves (creates the real Withdrawal) or rejects | [`Egoola_Commission_Guide.md`](Egoola_Commission_Guide.md) §8 | [`admin/admin-commission-api-guide.md`](admin/admin-commission-api-guide.md) §8, [`seller/seller-commission-api-guide.md`](seller/seller-commission-api-guide.md) §4 | none yet | `payout_request_smoke.py` | `payoutRequests` |
 
 ### 3.9 Not built yet (no document, no API)
 
@@ -235,6 +236,7 @@ Start the server, then run `scripts/smoke/run_all.sh` for everything, or one scr
 | `seller_order_smoke.py` | The seller's own order lifecycle: accept/reject (reason required)/in_progress/shipped/delivered one step at a time, illegal-jump rejection, the payment auto-flip to `paid` on delivered, per-seller scoping |
 | `admin_order_smoke.py` | Admin oversight: every filter, full detail, and the any-status-any-time override (including moving an order backwards) with no transition check |
 | `commission_smoke.py` | Commission earning on delivery (COD → `due_to_platform`, online → `platform_due`), re-delivery no-op, platform/seller rate config + history, wallet/event list APIs, Withdrawal and Commission Payment create (+ rejecting an already-included event), seller's own read-only wallet/events/rate |
+| `payout_request_smoke.py` | Seller payout requests: over-`platform_due` rejection, create with an attachment, admin approve (picks the real event, creates the Withdrawal, clears `platform_due`) and reject (with a note, wallet untouched), re-deciding an already-decided request rejected |
 
 Web screen tests (frontend repo): `egoola-web/docs/admin-smoke-tests.md`.
 
@@ -262,8 +264,8 @@ Web screen tests (frontend repo): `egoola-web/docs/admin-smoke-tests.md`.
 | Frontend brief: buyer Addresses | [`prompt/buyer/frontend-buyer-address-prompt.md`](prompt/buyer/frontend-buyer-address-prompt.md) | The complete prompt for the Buyer Web address-book screens |
 | Frontend brief: buyer Orders (checkout through cancel) | [`prompt/buyer/frontend-buyer-order-prompt.md`](prompt/buyer/frontend-buyer-order-prompt.md) | The complete prompt for the Buyer Web checkout and order screens |
 | Seller App brief: Orders (accept through delivered) | [`prompt/seller/seller-app-flutter-orders-prompt.md`](prompt/seller/seller-app-flutter-orders-prompt.md) | The complete prompt to extend the seller app session with Orders |
-| Frontend brief: admin Commission & Wallet | [`prompt/admin/frontend-admin-commission-prompt.md`](prompt/admin/frontend-admin-commission-prompt.md) | The complete prompt for the Admin Web Commission screens (rates, wallets, Withdrawal/Commission Payment) |
-| Frontend + Seller App brief: seller's own Commission & Wallet (read-only) | [`prompt/seller/frontend-seller-commission-prompt.md`](prompt/seller/frontend-seller-commission-prompt.md) | The complete prompt for both Seller Web and the Seller App's Wallet screen |
+| Frontend brief: admin Commission & Wallet | [`prompt/admin/frontend-admin-commission-prompt.md`](prompt/admin/frontend-admin-commission-prompt.md) | The complete prompt for the Admin Web Commission screens (rates, wallets, Withdrawal/Commission Payment, Payout Requests) |
+| Frontend + Seller App brief: seller's own Commission & Wallet (read-only, + payout requests) | [`prompt/seller/frontend-seller-commission-prompt.md`](prompt/seller/frontend-seller-commission-prompt.md) | The complete prompt for both Seller Web and the Seller App's Wallet screen, including the "Request payout" action |
 | Knowledge Brief, Phase Tracker, Rebuild Guideline, DB Re-Design, migration documents | `egoola-document/` (sibling repo; it has its own README and rules) | Platform overview, task status, architecture, the new database, data migration |
 | Team rules | `CLAUDE.md` in the root and in each repo | How the five sessions work together |
 

@@ -6,9 +6,10 @@ catalog type, and their own commission ledger. For the plain-language version, s
 (which a seller cannot do themselves), see
 [`../admin/admin-commission-api-guide.md`](../admin/admin-commission-api-guide.md).
 
-Base URL: `/api/v1/seller/...`. Seller token only (401 with none, 403 with an admin/buyer token). **Everything
-in this guide is read-only** — a seller never creates a Withdrawal or Commission Payment themselves; an admin
-does that against the seller's own events.
+Base URL: `/api/v1/seller/...`. Seller token only (401 with none, 403 with an admin/buyer token). Almost
+everything here is read-only — a seller never creates a **Withdrawal** or **Commission Payment** themselves;
+an admin does that against the seller's own events. The one write is §4: a seller can **ask** to be paid out
+(a `PayoutRequest`), which an admin then approves (turning it into a real Withdrawal) or rejects.
 
 ---
 
@@ -17,7 +18,8 @@ does that against the seller's own events.
 - [1. My wallet — `GET /seller/wallet/`](#1-my-wallet-get-sellerwallet)
 - [2. My rate — `GET /seller/commission-rate/`](#2-my-rate-get-sellercommission-rate)
 - [3. My ledger — `GET /seller/commission-events/`](#3-my-ledger-get-sellercommission-events)
-- [4. Errors](#4-errors)
+- [4. My payout requests — `GET`/`POST /seller/payout-requests/`](#4-my-payout-requests-getpost-sellerpayout-requests)
+- [5. Errors](#5-errors)
 
 ---
 
@@ -86,9 +88,48 @@ seller owes the platform for this order; `"paid_out"` = the platform owes this s
 means an admin has already settled/paid out this one (shown in a Withdrawal or Commission Payment this seller
 can't see directly — only their own wallet totals and this ledger).
 
-## 4. Errors
+## 4. My payout requests — `GET`/`POST /seller/payout-requests/`
+
+Asking to be paid out some of `platform_due` (§1). This doesn't move any money by itself — an admin reviews
+it on the web admin panel, picks the actual `paid_out` CommissionEvents to cover it, and either **approves**
+it (which creates the real Withdrawal and debits `platform_due`, same as always) or **rejects** it with a
+note. See [`../admin/admin-commission-api-guide.md`](../admin/admin-commission-api-guide.md) §7 for that side.
+
+```json
+POST /seller/payout-requests/   (multipart/form-data)
+amount=900.00
+notes=Please pay to my bKash 017XXXXXXXX     // optional
+attachment=<file>                             // optional — proof, a screenshot, whatever helps the admin
+
+201
+{ "id": 12, "amount": "900.00", "notes": "Please pay to my bKash 017XXXXXXXX",
+  "attachment_path": "...", "attachment_url": "https://.../media/commission/....jpg",
+  "status": "pending", "decision_note": null, "withdrawal": null,
+  "created_at": "...", "updated_at": "..." }
+```
+
+`amount` can't be more than the wallet's current `platform_due` — `400` with a field error on `amount`
+otherwise. `attachment` accepts any file type `config/storage.py` allows (images, PDFs); it's optional.
+
+```json
+GET /seller/payout-requests/
+{ "next": null, "previous": null,
+  "results": [
+    { "id": 12, "amount": "900.00", "notes": "...", "attachment_path": "...", "attachment_url": "...",
+      "status": "approved", "decision_note": null, "withdrawal": 7, "created_at": "...", "updated_at": "..." }
+  ] }
+```
+
+Cursor-paginated, newest first, scoped to `request.user` (no `seller` filter — it would be redundant).
+`status`: `pending` (waiting on an admin), `approved` (`withdrawal` now points at the real Withdrawal —
+see the admin guide for its own detail, including which orders it covered), `rejected` (`decision_note` says
+why). A seller can have more than one pending request at once; nothing here stops that — the admin's approve
+step is what actually checks there's enough `platform_due` left uncommitted.
+
+## 5. Errors
 
 | Case | Status |
 |---|---|
 | No token | `401` |
 | Admin or buyer token | `403` |
+| `amount` more than `platform_due` (payout request) | `400` |

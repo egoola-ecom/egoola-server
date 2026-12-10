@@ -1,9 +1,13 @@
 # Brief for the Seller session(s) — seller-facing Commission & Wallet (new backend feature)
 
+> **Status: done**, on both Seller Web and the Seller App, including the payout-request addition in §5. This
+> file is kept as the historical brief/spec, not a to-do list.
+
 Backend done and tested in `egoola-server`: a seller's own wallet, the rate that applies to them per catalog
-type, and their own commission ledger — all **read-only** for a seller. Covers **both** places a seller sees
-this: **Seller Web** (`egoola-web`, the `(seller)` route group) and the **Seller App** (`egoola-seller`, Flutter).
-Read this file top to bottom before starting either one. Do not push; commit locally only if asked.
+type, and their own commission ledger — all **read-only** for a seller, plus one write: asking for a payout
+(§5). Covers **both** places a seller sees this: **Seller Web** (`egoola-web`, the `(seller)` route group) and
+the **Seller App** (`egoola-seller`, Flutter). Read this file top to bottom before starting either one. Do not
+push; commit locally only if asked.
 
 Read first: `egoola-server/docs/seller/seller-commission-api-guide.md` (the technical contract below is a copy
 of it), `egoola-server/docs/Egoola_Commission_Guide.md` (plain-language version — read this first if anything
@@ -24,9 +28,9 @@ A single **Wallet** screen, read-only:
    override if the admin set one, otherwise the platform default — and which one it is).
 3. **Ledger** — every commission event this seller has ever earned, cursor-paginated, newest first.
 
-**There is nothing to submit here.** A seller never creates a Withdrawal or Commission Payment themselves — an
-admin does that against this seller's events, on Admin Web. Don't build any action buttons beyond maybe a
-"Refresh" — this screen is purely informational.
+A seller never creates a Withdrawal or Commission Payment themselves — an admin does that against this seller's
+events, on Admin Web. The one action a seller does have is **asking** for a payout (§5, a `PayoutRequest`) —
+everything else on this screen stays informational.
 
 **Already built once, on Seller Web**, in a prior session of this same project — if those screens already exist
 in the current `egoola-web` checkout, that part of this brief is a cross-check, not a build from scratch. The
@@ -70,7 +74,30 @@ Full field meanings and examples: `seller-commission-api-guide.md` §§1–4. In
 3. Wire into the router (`lib/core/router/app_router.dart`) and the home drawer nav
    (`lib/features/home/presentation/home_screen.dart`, `_HomeDrawer`, a `_DrawerItem` next to Reviews).
 
-## 5. Verify (record results)
+## 5. Payout requests (both platforms)
+
+A seller can ask to be paid out some of `platform_due`, with an optional attachment. Full contract:
+`seller-commission-api-guide.md` §4; the admin side that turns a request into a real Withdrawal (or rejects
+it): `admin-commission-api-guide.md` §8.
+
+- `GET /seller/payout-requests/` (cursor-paginated) — this seller's own requests: `{id, amount, notes,
+  attachment_path, attachment_url, status, decision_note, withdrawal, created_at, updated_at}`.
+- `POST /seller/payout-requests/` (**multipart**, not JSON, because of the optional file): `amount` (required,
+  can't exceed `platform_due` — `400` with a field error on `amount` otherwise), `notes` (optional), `attachment`
+  (optional file field).
+
+On Seller Web (`egoola-web`): a "Request payout" button on the wallet page's "Owed to you" tile (only shown
+when `platform_due > 0`), opening a small form (amount, notes, file input) that posts via `FormData`; below it,
+a table of this seller's own past requests with their status.
+
+On the Seller App (`egoola-seller`, Flutter): same idea on the `/wallet` screen — an `OutlinedButton` under
+"Platform owes you (online)" when `platformDue > 0`, opening an `AlertDialog` (amount field, notes field, an
+attach-file button using the existing `pickOneFile`/`fileProblem` helpers from `lib/core/seller/seller_files.dart`
+with `documentExtensions`), submitting through `WalletRepository.requestPayout` (`FormData` + `MultipartFile`,
+same pattern as `ProfileRepository`'s document upload). A `_PayoutRequestRow` list below the rates card, same
+shape as the existing `_CommissionEventRow`.
+
+## 6. Verify (record results)
 
 | # | Case | Expected |
 |---|---|---|
@@ -80,6 +107,11 @@ Full field meanings and examples: `seller-commission-api-guide.md` §§1–4. In
 | 4 | Admin overrides this seller's product rate | Reloading `/seller/commission-rate/`'s product row now shows `source: "seller"` |
 | 5 | Scroll/Load More on a seller with many events | Pages correctly, no duplicate or skipped rows |
 | 6 | An admin or buyer token against any of these three endpoints (if testable from the UI) | `403`, handled the same way other seller screens reject it |
+| 7 | Seller with `platform_due = 0` | "Request payout" button hidden |
+| 8 | Seller requests more than `platform_due` | `400`, field error on `amount`, shown inline |
+| 9 | Seller requests a valid amount, with an attachment | `201`, appears in the requests list as `pending`, `attachment_url` set |
+| 10 | Admin approves the request (web admin, picking the right events) | Seller's requests list shows `approved`, `withdrawal` set, `platform_due` reloads to reflect it |
+| 11 | Admin rejects a different request with a note | Seller's requests list shows `rejected` with that note |
 
 Clean up any test fixtures (orders, events, wallet rows) you create for verification.
 
