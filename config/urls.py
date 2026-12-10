@@ -65,6 +65,9 @@ API_V1 = [
     path("notifications/", include("apps.notifications.urls")),
     path("cms/", include("apps.cms.urls")),
     path("dashboard/", include("apps.dashboard.urls")),
+    # Admin-only: serves docs/*.md feature guides for the Admin Panel's
+    # "Admin Guide" nav — see apps.admin_guide.guides.GUIDES.
+    path("admin-guide/", include("apps.admin_guide.urls")),
 ]
 
 urlpatterns = [
