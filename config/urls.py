@@ -43,6 +43,9 @@ API_V1 = [
     path("seller/", include("apps.engagement.seller_urls")),
     # The seller's own wallet, commission ledger, and effective rate.
     path("seller/", include("apps.commission.seller.urls")),
+    # Bilingual (EN/BN), step-by-step Seller Guide content — see
+    # apps.seller_guide.content.GUIDES.
+    path("seller/", include("apps.seller_guide.urls")),
     # Login (one endpoint per actor table) + token refresh — see
     # apps.authentication. Kept as its own app/urls.py rather than
     # apps.accounts, since "prove who you are" and "manage Admin/Seller/

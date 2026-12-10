@@ -88,6 +88,7 @@ INSTALLED_APPS = [
     "apps.dashboard",
     "apps.commission",
     "apps.admin_guide",
+    "apps.seller_guide",
 ]
 
 MIDDLEWARE = [
