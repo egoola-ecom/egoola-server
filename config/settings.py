@@ -92,6 +92,9 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    # First, so it times/measures everything below it too — every other
+    # middleware and the view itself, not just this app's own code.
+    "apps.core.middleware.RequestLoggingMiddleware",
     "django.middleware.security.SecurityMiddleware",
     # Serves collected static files directly from the app process — no
     # separate static-file host needed, which matters on Render's free web
@@ -270,3 +273,26 @@ from config.storage import (  # noqa: E402
     MEDIA_URL,
     STORAGES,
 )
+
+# --------------------------------------------------------------------------
+# Request log — one INFO line per request from RequestLoggingMiddleware
+# above, to stdout. Gunicorn runs with its own stdout captured by systemd
+# (see docs/deployment/vps-setup-guide.md), so in production this ends up in
+# `journalctl -u gunicorn`; locally it's just the runserver console.
+# Explicit, not Django's default config: the default only attaches a
+# console handler to `django`'s own loggers, not an app-defined one like
+# "apps.request".
+# --------------------------------------------------------------------------
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "request": {"format": "%(asctime)s %(message)s"},
+    },
+    "handlers": {
+        "console": {"class": "logging.StreamHandler", "formatter": "request"},
+    },
+    "loggers": {
+        "apps.request": {"handlers": ["console"], "level": "INFO", "propagate": False},
+    },
+}
