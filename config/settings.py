@@ -291,8 +291,19 @@ LOGGING = {
     },
     "handlers": {
         "console": {"class": "logging.StreamHandler", "formatter": "request"},
+        # Appends forever — no rotation. Delete/truncate this file by hand
+        # when it grows too large; see request-log.txt in the project root.
+        "request_file": {
+            "class": "logging.FileHandler",
+            "filename": BASE_DIR / "request-log.txt",
+            "formatter": "request",
+        },
     },
     "loggers": {
-        "apps.request": {"handlers": ["console"], "level": "INFO", "propagate": False},
+        "apps.request": {
+            "handlers": ["console", "request_file"],
+            "level": "INFO",
+            "propagate": False,
+        },
     },
 }
